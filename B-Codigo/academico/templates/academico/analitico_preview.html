@@ -301,8 +301,11 @@
                                        name="fila_fecha" value="{{ fila.fecha_examen }}">
                             </td>
                             <td>
-                                <input type="text" class="form-control campo-documento campo-documento-ancho {% if not fila.tipo %}campo-faltante{% endif %}"
-                                       name="fila_tipo" value="{{ fila.tipo }}">
+                                <select class="form-select form-select-sm campo-documento campo-documento-ancho"
+                                        name="fila_tipo">
+                                    <option value="Examen" {% if fila.tipo != "Equivalencia" %}selected{% endif %}>Examen</option>
+                                    <option value="Equivalencia" {% if fila.tipo == "Equivalencia" %}selected{% endif %}>Equivalencia</option>
+                                </select>
                             </td>
                             <td>
                                 <input type="text" class="form-control campo-documento campo-documento-ancho {% if not fila.respaldo %}campo-faltante{% endif %}"
@@ -384,8 +387,11 @@
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label small mb-1" for="nuevo_tipo">Tipo</label>
-                <input type="text" class="form-control form-control-sm campo-documento-alta"
-                       id="nuevo_tipo" name="nuevo_tipo" placeholder="Examen">
+                <select class="form-select form-select-sm campo-documento-alta"
+                        id="nuevo_tipo" name="nuevo_tipo">
+                    <option value="Examen" selected>Examen</option>
+                    <option value="Equivalencia">Equivalencia</option>
+                </select>
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label small mb-1" for="nuevo_acta">Acta respaldatoria</label>

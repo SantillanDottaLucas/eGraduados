@@ -6,8 +6,11 @@ de la base; no hay snapshots).
 También genera el .docx descargable a partir de ese contexto.
 """
 
+import math
 import re
 from datetime import date
+from functools import lru_cache
+from pathlib import Path
 
 from django.conf import settings
 from django.db.models import Prefetch
@@ -141,22 +144,72 @@ def texto_resoluciones(agrupadas):
     )
 
 
-# La columna «ESPACIO CURRICULAR» mide ~5 cm. A 9 pt, un nombre
-# largo se parte en dos líneas: cuando eso pasa, la plantilla dibuja
-# una línea de guiones debajo para separarlo de la materia siguiente.
-LIMITE_LINEA_MATERIA = 32
+# La columna «ESPACIO CURRICULAR» mide 2977 dxa (5,25 cm) con
+# márgenes de 108 dxa a cada lado. El texto va en Arial 9 pt: cuando
+# ocupa 2 o más renglones, la fila completa lleva una línea de guiones.
+ANCHO_CELDA_MATERIA_DXA = 2977
+MARGEN_CELDA_MATERIA_DXA = 108
+PUNTOS_POR_DXA = 1 / 20
+TAMANO_FUENTE_MATERIA_PT = 9
+LIMITE_LINEA_MATERIA = (
+    ANCHO_CELDA_MATERIA_DXA - 2 * MARGEN_CELDA_MATERIA_DXA
+) * PUNTOS_POR_DXA
+MIN_RENGLONES_CON_GUION = 2
 MAX_GUIONES_MATERIA = 36
+
+# Anchos útiles de las 8 columnas de una fila de materia, en dxa.
+# Surgen de los tabuladores a la derecha de las plantillas (o del
+# ancho de celda menos márgenes en «ESPACIO CURRICULAR»).
+ANCHOS_UTILES_COLUMNAS_DXA = {
+    "orden": 497,
+    "anio": 427,
+    "espacio": 2620,
+    "nota": 994,
+    "fecha": 1136,
+    "tipo": 1136,
+    "respaldo": 1702,
+    "folio": 577,
+}
+
+_RUTAS_FUENTE_MATERIA = (
+    Path(r"C:\Windows\Fonts\arial.ttf"),
+    Path("/usr/share/fonts/truetype/msttcorefonts/Arial.ttf"),
+    Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+)
 
 _ANCHOS_ESTRECHOS = set("iljI.,:;'!|()[] ")
 _ANCHOS_ANCHOS = set("mwMW@%")
+
+
+@lru_cache(maxsize=1)
+def _fuente_materia():
+    """Fuente Arial 9 pt, o ``None`` si Pillow/la fuente no están."""
+
+    try:
+        from PIL import ImageFont
+    except ImportError:
+        return None
+
+    for ruta in _RUTAS_FUENTE_MATERIA:
+        if not ruta.is_file():
+            continue
+
+        try:
+            return ImageFont.truetype(
+                str(ruta), TAMANO_FUENTE_MATERIA_PT
+            )
+        except OSError:
+            continue
+
+    return None
 
 
 def ancho_aproximado(texto):
     """
     Ancho aproximado en «caracteres normales».
 
-    No es tipografía exacta: alcanza para decidir si un nombre va a
-    ocupar más de una línea en la celda de 5 cm.
+    Se conserva como fallback cuando no hay fuente disponible.
     """
 
     total = 0.0
@@ -172,20 +225,78 @@ def ancho_aproximado(texto):
     return total
 
 
+def ancho_linea_pt(texto):
+    """Ancho real del nombre en la fuente y tamaño de la plantilla."""
+
+    fuente = _fuente_materia()
+
+    if fuente is not None:
+        return fuente.getlength(texto or "")
+
+    return ancho_aproximado(texto) / 32 * LIMITE_LINEA_MATERIA
+
+
+def renglones_materia(nombre):
+    """Cantidad de renglones que ocupa el nombre en la celda."""
+
+    return max(
+        1, math.ceil(ancho_linea_pt(nombre) / LIMITE_LINEA_MATERIA)
+    )
+
+
 def separador_materia(nombre):
     """
-    Guiones para la fila de una materia que se parte en dos líneas.
+    Guiones para una materia que ocupa 2 o más renglones.
 
-    Devuelve ``""`` cuando el nombre entra en una sola línea, para
-    que la plantilla no agregue el párrafo en esos casos.
+    Devuelve ``""`` cuando el nombre entra en un solo renglón, para
+    que la plantilla no agregue ningún párrafo de guiones.
     """
 
-    ancho = ancho_aproximado(nombre)
-
-    if ancho <= LIMITE_LINEA_MATERIA:
+    if renglones_materia(nombre) < MIN_RENGLONES_CON_GUION:
         return ""
 
-    return "-" * min(MAX_GUIONES_MATERIA, max(10, round(ancho)))
+    ancho = ancho_linea_pt(nombre)
+    guiones = round(
+        ancho / LIMITE_LINEA_MATERIA * MAX_GUIONES_MATERIA
+    )
+
+    return "-" * min(MAX_GUIONES_MATERIA, max(10, guiones))
+
+
+def _ancho_guion_pt():
+    """Ancho de un guión medido con la misma fuente."""
+
+    fuente = _fuente_materia()
+
+    if fuente is not None:
+        return fuente.getlength("-") or 3.0
+
+    return 3.0
+
+
+def separadores_fila(nombre):
+    """
+    Guiones de cada columna cuando la fila completa los lleva.
+
+    Devuelve ``{}`` si la materia no alcanza
+    ``MIN_RENGLONES_CON_GUION`` renglones.
+    """
+
+    if not separador_materia(nombre):
+        return {}
+
+    ancho_guion = _ancho_guion_pt()
+    separadores = {}
+
+    for clave, ancho_dxa in ANCHOS_UTILES_COLUMNAS_DXA.items():
+        cantidad = int(
+            (ancho_dxa * PUNTOS_POR_DXA - 2) / ancho_guion
+        )
+        separadores[clave] = "-" * min(
+            MAX_GUIONES_MATERIA, max(3, cantidad)
+        )
+
+    return separadores
 
 
 def examenes_ordenados(dni, carrera):
@@ -261,7 +372,7 @@ def examenes_ordenados(dni, carrera):
                 exam.fecha_examen.isoformat()
                 if exam.fecha_examen else ""
             ),
-            "tipo": tipo_examen_legible(exam.tipo_examen) or "Examen",
+            "tipo": tipo_examen_legible(exam.tipo_examen),
             "respaldo": acta,
             "folio": folio,
             "materia_codigo": materia.codigo_materia,
@@ -272,6 +383,7 @@ def examenes_ordenados(dni, carrera):
             "anio_cursado": anio,
             "anio_txt": f"{anio}°" if anio is not None else "",
             "separador": separador_materia(materia.nombre_materia),
+            "separadores": separadores_fila(materia.nombre_materia),
         })
 
     # El plan sólo aporta avisos: ni reordena ni reemplaza el año.

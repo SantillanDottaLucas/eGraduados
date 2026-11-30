@@ -193,18 +193,22 @@ def dni_con_puntos(dni):
     return ".".join(grupos)
 
 
+TIPOS_APROBACION = ("Examen", "Equivalencia")
+
+
 def tipo_examen_legible(tipo):
     """
-    Normaliza el tipo de examen para el documento.
+    Normaliza el tipo de aprobación a los dos valores del analítico.
 
     El Certificado Lincoln usa «Equivalencia T»; en el analítico
-    se muestra simplemente «Equivalencia».
+    se muestra simplemente «Equivalencia». Cualquier otro valor
+    (incluido el vacío o «Final») se considera «Examen».
     """
 
     texto = str(tipo or "").strip()
 
     if texto.lower().startswith("equivalencia"):
-        return "Equivalencia"
+        return TIPOS_APROBACION[1]
 
-    return texto
+    return TIPOS_APROBACION[0]
 

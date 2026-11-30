@@ -2,12 +2,13 @@
 # Instalar: python -m pip install -r requirements.txt
 #
 # Directas: Django, python-dotenv, mysqlclient, pandas, openpyxl,
-# xlrd, docxtpl y pypdf (python-docx también se usa directamente en
-# las plantillas y los tests; pypdf cuenta las páginas del PDF que
-# produce LibreOffice al verificar los analíticos). El resto son
+# xlrd, docxtpl, pypdf y pillow (python-docx también se usa directamente
+# en las plantillas y los tests; pypdf cuenta las páginas del PDF que
+# produce LibreOffice al verificar los analíticos; pillow mide el
+# ancho real de los nombres de materia con Arial 9 pt). El resto son
 # transitivas fijadas para que la instalación sea reproducible.
-# Se eliminaron opencv-python, pymupdf, rapidocr-onnxruntime,
-# pillow y colorama: no tienen ningún uso desde que se retiró el
+# Se eliminaron opencv-python, pymupdf, rapidocr-onnxruntime
+# y colorama: no tienen ningún uso desde que se retiró el
 # antiguo flujo de extracción de PDF.
 #
 # En Ubuntu instalar antes los headers de MySQL:
@@ -27,6 +28,7 @@ mysqlclient==2.3.0
 numpy==2.5.3
 openpyxl==3.1.5
 pandas==3.0.5
+pillow==13.0.0
 pypdf==7.1.1
 python-dateutil==2.9.0.post0
 python-docx==1.2.0

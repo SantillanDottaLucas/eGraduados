@@ -853,7 +853,7 @@ def _filas_a_session(filas):
                     else str(fila["nota"])
                 )
             ),
-            "tipo": fila.get("tipo") or "Examen",
+            "tipo": tipo_examen_legible(fila.get("tipo")),
             "acta_respaldatoria": (
                 fila.get("respaldo")
                 or fila.get("acta_respaldatoria") or ""
@@ -1007,7 +1007,7 @@ def _agregar_materia(request, tipo_documento):
         "nota": nota,
         "nota_txt": "" if nota is None else str(nota),
         "fecha_examen": _limpiar(request.POST.get("nueva_fecha")),
-        "tipo": _limpiar(request.POST.get("nuevo_tipo")) or "Examen",
+        "tipo": tipo_examen_legible(request.POST.get("nuevo_tipo")),
         "respaldo": _limpiar(request.POST.get("nuevo_acta")),
         "anio": anio,
         "anio_cursado": _entero_o_none(anio),
@@ -1536,8 +1536,7 @@ def _armar_filas(examenes, carrera=None):
             "nota_txt": examen.get("nota_txt", ""),
             "nota_original": examen.get("nota"),
             "fecha_examen": examen.get("fecha_examen", ""),
-            "tipo": tipo_examen_legible(examen.get("tipo", "Examen"))
-            or "Examen",
+            "tipo": tipo_examen_legible(examen.get("tipo")),
             "respaldo": examen.get("acta_respaldatoria", ""),
             "folio": _folio_de(examen.get("acta_respaldatoria", "")),
             "materia_codigo": (
@@ -2200,7 +2199,7 @@ def _filas_desde_post(request):
             "nota": nota,
             "nota_txt": nota_txt,
             "fecha_examen": fechas[i].strip(),
-            "tipo": tipos[i].strip() or "Examen",
+            "tipo": tipo_examen_legible(tipos[i]),
             "acta_respaldatoria": actas[i].strip(),
             "anio": anios[i].strip(),
             "anio_cursado": _entero_o_none(anios[i]),
@@ -2571,7 +2570,7 @@ def _validar(request, tipo_documento):
             # por eso la unicidad es (acta, materia).
             acta = fila["acta_respaldatoria"] or None
             examen_defaults = {
-                "tipo_examen": fila["tipo"],
+                "tipo_examen": tipo_examen_legible(fila["tipo"]),
                 "fecha_examen": fecha,
             }
 

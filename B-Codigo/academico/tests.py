@@ -1396,6 +1396,56 @@ class GeneracionAnaliticosTest(BasePrueba):
 
         self.assertEqual(GraduadoExamen.objects.count(), 3)
 
+    def test_validar_guarda_solo_examen_o_equivalencia(self):
+        from academico.models import Examen
+
+        self.iniciar_sesion(self.admin)
+
+        url = reverse("generacion_analiticos")
+        archivo = SimpleUploadedFile(
+            "notas.xlsx",
+            _lincoln_xlsx_fixture(),
+            content_type=(
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            ),
+        )
+
+        payload = dict(self._form_base())
+        payload["accion"] = "continuar"
+        payload["archivo_notas"] = archivo
+        self.client.post(url, payload)
+
+        payload = dict(self._form_base())
+        payload["accion"] = "validar"
+        payload["fila_indice"] = ["01", "02", "03"]
+        payload["fila_anio"] = ["1", "2", "2"]
+        payload["fila_espacio"] = [
+            "Materia Uno",
+            "Materia Dos",
+            "Materia Tres",
+        ]
+        payload["fila_nota"] = ["7", "8", "9"]
+        payload["fila_fecha"] = [
+            "2024-03-13",
+            "2024-03-13",
+            "2024-03-13",
+        ]
+        payload["fila_tipo"] = ["Final", "Equivalencia T", ""]
+        payload["fila_respaldo"] = [
+            "RG00000001",
+            "RG00000002",
+            "RG00000003",
+        ]
+        payload["fila_materia"] = ["9001", "9002", "9003"]
+
+        self.client.post(url, payload)
+
+        self.assertCountEqual(
+            Examen.objects.values_list("tipo_examen", flat=True),
+            ["Examen", "Equivalencia", "Examen"],
+        )
+
     def test_examenes_se_aislan_por_carrera(self):
         from academico.models import (
             Analitico,
@@ -1481,7 +1531,7 @@ class GeneracionAnaliticosTest(BasePrueba):
         payload["fila_espacio"] = ["Materia Uno", "Materia Dos"]
         payload["fila_nota"] = ["7", "10"]
         payload["fila_fecha"] = ["2023-03-01", "2021-12-16"]
-        payload["fila_tipo"] = ["Final", "Final"]
+        payload["fila_tipo"] = ["Examen", "Examen"]
         payload["fila_respaldo"] = ["RG00000001", "RG00000002"]
         payload["fila_folio"] = ["001", "002"]
         payload["fila_materia"] = ["9001", "9002"]
@@ -1547,7 +1597,7 @@ class GeneracionAnaliticosTest(BasePrueba):
         payload["fila_espacio"] = ["Materia Uno", "Materia Dos"]
         payload["fila_nota"] = ["7", "10"]
         payload["fila_fecha"] = ["2023-03-01", "2021-12-16"]
-        payload["fila_tipo"] = ["Final", "Final"]
+        payload["fila_tipo"] = ["Examen", "Examen"]
         payload["fila_respaldo"] = ["RG00000001", "RG00000002"]
         payload["fila_folio"] = ["001", "002"]
         payload["fila_materia"] = ["9001", "9002"]
@@ -1614,7 +1664,7 @@ class GeneracionAnaliticosTest(BasePrueba):
         payload["fila_espacio"] = ["Materia Inexistente"]
         payload["fila_nota"] = ["7"]
         payload["fila_fecha"] = ["2023-03-01"]
-        payload["fila_tipo"] = ["Final"]
+        payload["fila_tipo"] = ["Examen"]
         payload["fila_respaldo"] = ["RG00000001"]
         payload["fila_materia"] = ["9999"]
 
@@ -1647,7 +1697,7 @@ class GeneracionAnaliticosTest(BasePrueba):
         payload["fila_espacio"] = ["Materia Uno", "Materia Dos"]
         payload["fila_nota"] = ["7", "10"]
         payload["fila_fecha"] = ["2023-03-01", "2021-12-16"]
-        payload["fila_tipo"] = ["Final", "Final"]
+        payload["fila_tipo"] = ["Examen", "Examen"]
         payload["fila_respaldo"] = ["RG00000001", "RG00000002"]
         payload["fila_materia"] = ["9001", "9002"]
         payload["fila_requisito_1"] = ["si"]
@@ -1937,7 +1987,7 @@ class GeneracionAnaliticosTest(BasePrueba):
                     "espacio": "Materia Uno",
                     "nota": "7",
                     "fecha": "2023-03-01",
-                    "tipo": "Final",
+                    "tipo": "Examen",
                     "respaldo": "RG00000001",
                     "codigo": "9001",
                 },
@@ -1948,7 +1998,7 @@ class GeneracionAnaliticosTest(BasePrueba):
                     "espacio": "Materia Dos",
                     "nota": "10",
                     "fecha": "2021-12-16",
-                    "tipo": "Final",
+                    "tipo": "Examen",
                     "respaldo": "RG00000002",
                     "codigo": "9002",
                 },
@@ -1992,7 +2042,7 @@ class GeneracionAnaliticosTest(BasePrueba):
                     else str(examen["nota"])
                 ),
                 "fecha": examen.get("fecha_examen") or "",
-                "tipo": examen.get("tipo") or "Examen",
+                "tipo": tipo_examen_legible(examen.get("tipo")),
                 "respaldo": examen.get("acta_respaldatoria") or "",
                 "codigo": examen.get("materia_codigo") or "",
                 "codigo_lincoln": examen.get("codigo_lincoln") or "",
@@ -2529,7 +2579,7 @@ class GeneracionAnaliticosTest(BasePrueba):
         ]
         payload["fila_nota"] = ["7", "8"]
         payload["fila_fecha"] = ["2023-03-01", "2023-03-01"]
-        payload["fila_tipo"] = ["Final", "Final"]
+        payload["fila_tipo"] = ["Examen", "Examen"]
         payload["fila_respaldo"] = ["RG00000011", "RG00000012"]
         payload["fila_materia"] = ["9001", "9999"]
         payload["fila_codigo_lincoln"] = ["9001", "9999"]
@@ -2588,7 +2638,7 @@ class GeneracionAnaliticosTest(BasePrueba):
         payload["fila_espacio"] = ["Materia Uno", "Materia Dos"]
         payload["fila_nota"] = ["7", "10"]
         payload["fila_fecha"] = ["2023-03-01", "2021-12-16"]
-        payload["fila_tipo"] = ["Final", "Final"]
+        payload["fila_tipo"] = ["Examen", "Examen"]
         payload["fila_respaldo"] = ["RG00000001", "RG00000002"]
         payload["fila_materia"] = ["9001", "9002"]
 
@@ -2668,7 +2718,7 @@ class GeneracionAnaliticosTest(BasePrueba):
         payload["fila_espacio"] = ["Materia Uno", "Materia Dos"]
         payload["fila_nota"] = ["7", "10"]
         payload["fila_fecha"] = ["2023-03-01", "2021-12-16"]
-        payload["fila_tipo"] = ["Final", "Final"]
+        payload["fila_tipo"] = ["Examen", "Examen"]
         payload["fila_respaldo"] = ["RG00000001", "RG00000002"]
         payload["fila_materia"] = ["9001", "9002"]
 
@@ -3101,8 +3151,14 @@ class PromediosServicioTest(BasePrueba):
 class TipoExamenLegibleTest(TestCase):
     def test_equivalencia_t_se_muestra_como_equivalencia(self):
         self.assertEqual(tipo_examen_legible("Equivalencia T"), "Equivalencia")
+        self.assertEqual(tipo_examen_legible("equivalencia"), "Equivalencia")
         self.assertEqual(tipo_examen_legible("Examen"), "Examen")
-        self.assertEqual(tipo_examen_legible(None), "")
+
+    def test_solo_hay_dos_tipos_de_aprobacion(self):
+        self.assertEqual(tipo_examen_legible("Final"), "Examen")
+        self.assertEqual(tipo_examen_legible("Promoción"), "Examen")
+        self.assertEqual(tipo_examen_legible(""), "Examen")
+        self.assertEqual(tipo_examen_legible(None), "Examen")
 
 
 class FiltrosListadoTest(BasePrueba):
@@ -3928,7 +3984,7 @@ class ResolucionesMultiplesTest(GeneracionAnaliticosTest):
             "fila_espacio": ["Materia Uno", "Materia Dos"],
             "fila_nota": ["7", "10"],
             "fila_fecha": ["2023-03-01", "2021-12-16"],
-            "fila_tipo": ["Final", "Final"],
+            "fila_tipo": ["Examen", "Examen"],
             "fila_respaldo": ["RG00000001", "RG00000002"],
             "fila_folio": ["001", "002"],
             "fila_materia": ["9001", "9002"],
@@ -4264,17 +4320,36 @@ class DocumentoAnaliticoTest(TestCase):
 
     def test_separador_solo_para_materias_que_se_parten(self):
         from academico.servicios.moduloAnalitico.generador import (
-            ancho_aproximado,
+            LIMITE_LINEA_MATERIA,
+            ancho_linea_pt,
+            renglones_materia,
             separador_materia,
+            separadores_fila,
         )
 
-        corto = "Materia Uno"
+        corto = "Aspectos Profesionales"
+        medio = "Procesos de Desarrollo de Software"
         largo = "Desarrollo de Sistemas de Información Integral Avanzada"
 
-        self.assertLess(ancho_aproximado(corto), 32)
-        self.assertGreater(ancho_aproximado(largo), 32)
+        self.assertLess(ancho_linea_pt(corto), LIMITE_LINEA_MATERIA)
+        self.assertGreater(ancho_linea_pt(medio), LIMITE_LINEA_MATERIA)
+        self.assertGreater(ancho_linea_pt(largo), LIMITE_LINEA_MATERIA)
+        self.assertEqual(renglones_materia(corto), 1)
+        self.assertEqual(renglones_materia(medio), 2)
+        self.assertEqual(renglones_materia(largo), 2)
         self.assertEqual(separador_materia(corto), "")
+        self.assertEqual(separador_materia("Materia Uno"), "")
+        self.assertEqual(separador_materia(medio), "-" * 36)
         self.assertEqual(separador_materia(largo), "-" * 36)
+        self.assertEqual(separadores_fila(corto), {})
+        self.assertEqual(separadores_fila("Materia Uno"), {})
+        self.assertEqual(
+            set(separadores_fila(medio)),
+            {
+                "orden", "anio", "espacio", "nota",
+                "fecha", "tipo", "respaldo", "folio",
+            },
+        )
 
     def test_compactar_quita_vacios_y_reduce_la_fuente(self):
         from docx import Document
@@ -4302,12 +4377,69 @@ class DocumentoAnaliticoTest(TestCase):
             documento.sections[0].top_margin.cm, 1.2, places=1
         )
 
-    def test_plantilla_agrega_guion_solo_en_materias_partidas(self):
+    @staticmethod
+    def _es_solo_guiones(texto):
+        limpio = "".join((texto or "").split())
+
+        return bool(limpio) and set(limpio) == {"-"}
+
+    def test_plantilla_ejemplo_guiones_en_toda_la_fila(self):
+        from docx import Document
+        from django.conf import settings
+
+        from academico.servicios.moduloAnalitico.generador import (
+            separador_materia,
+        )
+
+        plantilla = Document(str(settings.BASE_DIR / "Plantilla.docx"))
+
+        for tabla in plantilla.tables:
+            for fila in tabla.rows[1:]:
+                if not any(celda.text.strip() for celda in fila.cells):
+                    continue
+                if "Promedio General" in fila.cells[0].text:
+                    continue
+
+                espacio = fila.cells[2].paragraphs[0].text
+                esperado = bool(separador_materia(espacio))
+
+                for indice, celda in enumerate(fila.cells):
+                    tiene_guion = any(
+                        self._es_solo_guiones(parrafo.text)
+                        for parrafo in celda.paragraphs
+                    )
+
+                    self.assertEqual(
+                        tiene_guion,
+                        esperado,
+                        f"{espacio} / columna {indice}",
+                    )
+
+                    for parrafo in celda.paragraphs:
+                        if self._es_solo_guiones(parrafo.text):
+                            continue
+
+                        for run in parrafo.runs:
+                            self.assertFalse(
+                                run.text.lstrip().startswith("-"),
+                                f"guion delante del valor: {run.text!r}",
+                            )
+
+    def test_plantilla_agrega_guion_en_toda_la_fila(self):
         from docxtpl import DocxTemplate
         from docx import Document
         from django.conf import settings
 
+        from academico.servicios.moduloAnalitico.generador import (
+            separador_materia,
+            separadores_fila,
+        )
+
         plantillas = settings.BASE_DIR / "plantillas"
+        claves = (
+            "orden", "anio", "espacio", "nota",
+            "fecha", "tipo", "respaldo", "folio",
+        )
 
         datos = {
             "apellido": "PEREZ",
@@ -4336,13 +4468,17 @@ class DocumentoAnaliticoTest(TestCase):
             "fecha_emision_larga": "26 de noviembre de 2026",
         }
 
+        nombre_largo = "Procesos de Desarrollo de Software"
+        separador = separador_materia(nombre_largo)
+        separadores = separadores_fila(nombre_largo)
+
         for nombre in (
             "analitico_titulo.docx",
             "analitico_en_tramite.docx",
         ):
-            for separador in ("", "------------------------------"):
+            for con_guion in (False, True):
                 with self.subTest(
-                    plantilla=nombre, separador=bool(separador)
+                    plantilla=nombre, con_guion=con_guion
                 ):
                     documento = DocxTemplate(
                         str(plantillas / nombre)
@@ -4352,13 +4488,18 @@ class DocumentoAnaliticoTest(TestCase):
                         "filas": [{
                             "orden": "01",
                             "anio": "1°",
-                            "espacio": "Materia de prueba",
+                            "espacio": nombre_largo,
                             "nota": "Aprobado",
                             "fecha": "01-01-2020",
-                            "tipo": "Final",
+                            "tipo": "Examen",
                             "respaldo": "",
                             "folio": "",
-                            "separador": separador,
+                            "separador": (
+                                separador if con_guion else ""
+                            ),
+                            "separadores": (
+                                separadores if con_guion else {}
+                            ),
                         }],
                     })
 
@@ -4366,12 +4507,25 @@ class DocumentoAnaliticoTest(TestCase):
                     documento.save(buffer)
                     salida = Document(BytesIO(buffer.getvalue()))
 
-                    celda = salida.tables[0].rows[1].cells[2].text
+                    fila = salida.tables[0].rows[1]
 
-                    if separador:
-                        self.assertIn(separador, celda)
-                    else:
-                        self.assertNotIn("-", celda)
+                    for indice, celda in enumerate(fila.cells):
+                        tiene_guion = any(
+                            self._es_solo_guiones(parrafo.text)
+                            for parrafo in celda.paragraphs
+                        )
+
+                        self.assertEqual(
+                            tiene_guion,
+                            con_guion,
+                            f"columna {indice}",
+                        )
+
+                        if con_guion:
+                            self.assertIn(
+                                separadores[claves[indice]],
+                                celda.text,
+                            )
 
                     textos = [p.text for p in salida.paragraphs]
                     self.assertFalse(
@@ -4383,6 +4537,58 @@ class DocumentoAnaliticoTest(TestCase):
                             for texto in textos
                         )
                     )
+
+    def test_plantillas_no_dibujan_tab_con_relleno_de_guiones(self):
+        """Los guiones son texto condicional, no relleno de tabulador."""
+
+        from docxtpl import DocxTemplate
+        from docx import Document
+        from django.conf import settings
+
+        plantillas = settings.BASE_DIR / "plantillas"
+        fila = {
+            "orden": "01",
+            "anio": "1°",
+            "espacio": "Aspectos Profesionales",
+            "nota": "10(diez)",
+            "fecha": "08-07-2024",
+            "tipo": "Examen",
+            "respaldo": "RG07206139",
+            "folio": "139",
+            "separador": "",
+            "separadores": {},
+        }
+
+        for nombre in (
+            "analitico_titulo.docx",
+            "analitico_en_tramite.docx",
+        ):
+            with self.subTest(plantilla=nombre):
+                documento = DocxTemplate(str(plantillas / nombre))
+                documento.render({
+                    "apellido": "PEREZ",
+                    "nombre": "ANA",
+                    "dni": "12.345.678",
+                    "filas": [fila],
+                })
+
+                buffer = BytesIO()
+                documento.save(buffer)
+                salida = Document(BytesIO(buffer.getvalue()))
+
+                for fila_doc in salida.tables[0].rows[1:]:
+                    for indice, celda in enumerate(fila_doc.cells):
+                        xml = celda._tc.xml
+
+                        self.assertNotIn(
+                            'w:leader="hyphen"',
+                            xml,
+                            f"relleno de guiones en la columna {indice}",
+                        )
+
+                        if indice != 2:
+                            self.assertNotIn("<w:br/>", xml)
+                            self.assertNotIn("<w:tab/>", xml)
 
     def test_asegurar_dos_paginas_omite_verificacion_sin_convertidor(self):
         from academico.servicios.moduloAnalitico import (
