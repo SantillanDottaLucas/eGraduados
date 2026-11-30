@@ -26,6 +26,7 @@ media/
 *.sql
 *.dump
 *.bak
+!scripts/gestion_academica.sql
 !scripts/planes_estudio.sql
 !scripts/planes_estudio/renombrar_planes.sql
 
