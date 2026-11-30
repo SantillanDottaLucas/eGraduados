@@ -36,6 +36,31 @@ Las carreras sin plan vigente son `046`, `047`, `085` y `915`.
 - Respaldo de la base anterior a la carga:
   `C:\Users\Usuario\Documents\eGraduados\backups\respaldo_antes_planes_excel_2026-11-22.sql`.
 
+## Limpieza / reset de gestión académica
+
+`scripts/limpiar_gestion_academica.sql` permite borrar los datos de gestión
+académica sin dropear la base (por lo tanto **no hay que volver a correr
+`migrate`**). En DBeaver: abrir el archivo, seleccionar todo y usar
+**Execute Script** (`Alt+X`), no *Execute Statement*.
+
+Borra, en orden de FK: `plan_estudios_materia`,
+`plan_estudios_grupo_optativo`, `grupo_optativo`, `detalle_plan_estudios`,
+`plan_estudios`, `analitico`, `graduado_examen`, `graduado_carrera`,
+`datos_nacimiento`, `secundario`, `graduado`, `examen`, `materia`, `titulo`,
+`carrera_resolucion` y `carrera`. Antes pone `CARRERA.plan_vigente` en `NULL`
+para romper el ciclo con `PLAN_ESTUDIOS`.
+
+Conserva `escuela`, `provincia`, `ciudad`, `resolucion`, `rol`, `usuario`,
+`auditoria` y las tablas de Django/auth. Al final deja un `SELECT` de control
+donde todas las tablas deben dar `0`. Incluye comentados los `DELETE`
+opcionales de catálogos base y usuarios, por si se quiere un reset casi total.
+
+Después de ejecutarlo hay que **restaurar las carreras** antes de cargar
+`planes_estudio.sql`, porque los planes tienen FK a `CARRERA`. Se puede usar
+el bloque `INSERT INTO CARRERA ...` de `scripts/gestion_academica.sql`
+(no ejecutar su bloque de `ESCUELA`: las escuelas se conservaron y daría
+clave duplicada), o el bloque equivalente del respaldo indicado arriba.
+
 ## Regeneración del SQL (dos pasos)
 
 ```bash

@@ -29,6 +29,7 @@ media/
 !scripts/gestion_academica.sql
 !scripts/planes_estudio.sql
 !scripts/planes_estudio/renombrar_planes.sql
+!scripts/limpiar_gestion_academica.sql
 
 # Archivos de datos de prueba / personales
 *.xls
