@@ -141,6 +141,18 @@ def anio_desde_valor(valor, campo="anio"):
         ) from error_anio
 
 
+def fecha_ingreso_desde_anio(anio):
+    """
+    Convierte el año de ingreso a la carrera en la fecha con la que
+    trabaja la BD: 1 de marzo del año informado.
+
+    La base conserva ``fecha_ingreso_carrera`` como DATE; este helper
+    es la única convención para derivarla del año que pide el usuario.
+    """
+
+    return date(anio, 3, 1) if anio else None
+
+
 def validar_anios(
     fecha_nacimiento=None,
     anio_ingreso_universidad=None,

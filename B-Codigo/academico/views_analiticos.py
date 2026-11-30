@@ -53,7 +53,10 @@ from .models import (
 from .servicios.archivos import validar_archivo
 from .servicios.auditoria import registrar_auditoria
 from .servicios.provincias import provincias_sugeridas
-from .servicios.validaciones import validar_datos_graduado
+from .servicios.validaciones import (
+    fecha_ingreso_desde_anio,
+    validar_datos_graduado,
+)
 from .servicios.moduloAnalitico.generador import (
     contexto_analitico,
     render_docx,
@@ -588,9 +591,8 @@ def _validar_datos(datos_form):
             "anio_ingreso_universidad": datos["anio_ingreso_uarg"],
             "anio_ingreso_carrera": datos["anio_ingreso_carrera"],
             "fecha_nacimiento": datos.get("fecha_nacimiento"),
-            "fecha_ingreso_carrera": (
-                date(datos["anio_ingreso_carrera"], 3, 1)
-                if datos["anio_ingreso_carrera"] else None
+            "fecha_ingreso_carrera": fecha_ingreso_desde_anio(
+                datos["anio_ingreso_carrera"]
             ),
             "fecha_egreso_carrera": fecha_egreso,
         },
@@ -2469,10 +2471,8 @@ def _validar(request, tipo_documento):
             dni_graduado=graduado,
             codigo_carrera=carrera,
             defaults={
-                "fecha_ingreso_carrera": date(
-                    datos["anio_ingreso_carrera"],
-                    3,
-                    1,
+                "fecha_ingreso_carrera": fecha_ingreso_desde_anio(
+                    datos["anio_ingreso_carrera"]
                 ),
                 "fecha_egreso_carrera": fecha_egreso,
                 "promedio_sin_aplazo": promedios[

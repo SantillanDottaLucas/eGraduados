@@ -36,12 +36,16 @@ from .models import (
 )
 from .servicios.moduloAnalitico.promedios import calcular_promedios
 from .servicios.moduloAnalitico.utilidades_texto import tipo_examen_legible
-from .servicios.moduloGraduados.carga_graduados import CLAVE_PENDIENTE
+from .servicios.moduloGraduados.carga_graduados import (
+    CLAVE_PENDIENTE,
+    datos_desde_sesion,
+)
 from .servicios.moduloGraduados.consulta_graduados import (
     obtener_filas_busqueda,
     obtener_filas_filtradas,
 )
 from .servicios.validaciones import (
+    fecha_ingreso_desde_anio,
     validar_anios,
     validar_cronologia_fechas,
     validar_datos_graduado,
@@ -219,7 +223,7 @@ class EdicionGraduadoTest(BasePrueba):
                 "apellido": "Perez",
                 "dni": "12345678",
                 "anio_ingreso_universidad": "2015",
-                "fecha_ingreso_carrera": "2016-03-01",
+                "anio_ingreso_carrera": "2016",
                 "fecha_egreso_carrera": "2020-12-15",
                 # Los promedios ya no se editan acá: un POST
                 # manipulado no debe cambiar los valores guardados.
@@ -232,6 +236,10 @@ class EdicionGraduadoTest(BasePrueba):
         self.graduado.refresh_from_db()
         self.registro.refresh_from_db()
         self.assertEqual(self.graduado.nombre, "Ana Maria")
+        self.assertEqual(
+            self.registro.fecha_ingreso_carrera,
+            date(2016, 3, 1),
+        )
         self.assertEqual(self.registro.promedio_sin_aplazo, 8.0)
         self.assertEqual(self.registro.promedio_con_aplazo, 7.5)
 
@@ -246,7 +254,7 @@ class EdicionGraduadoTest(BasePrueba):
                 "apellido": "Perez",
                 "dni": "12345678",
                 "anio_ingreso_universidad": "2015",
-                "fecha_ingreso_carrera": "2021-03-01",
+                "anio_ingreso_carrera": "2021",
                 "fecha_egreso_carrera": "2020-12-15",
                 "promedio_sin_aplazo": "8.0",
                 "promedio_con_aplazo": "7.5",
@@ -269,7 +277,7 @@ class EdicionGraduadoTest(BasePrueba):
                 "apellido": "Perez",
                 "dni": "99999999",
                 "anio_ingreso_universidad": "2015",
-                "fecha_ingreso_carrera": "2016-03-01",
+                "anio_ingreso_carrera": "2016",
                 "fecha_egreso_carrera": "2020-12-15",
                 "promedio_sin_aplazo": "8.0",
                 "promedio_con_aplazo": "7.5",
@@ -308,7 +316,7 @@ class EdicionGraduadoTest(BasePrueba):
                 "apellido": "Perez",
                 "dni": "12345678",
                 "anio_ingreso_universidad": "2015",
-                "fecha_ingreso_carrera": "2016-03-01",
+                "anio_ingreso_carrera": "2016",
                 "fecha_egreso_carrera": "2020-12-15",
                 "promedio_sin_aplazo": "",
                 "promedio_con_aplazo": "",
@@ -359,7 +367,7 @@ class EdicionGraduadoTest(BasePrueba):
                 "apellido": "Perez",
                 "dni": "12345678",
                 "anio_ingreso_universidad": "2015",
-                "fecha_ingreso_carrera": "2016-03-01",
+                "anio_ingreso_carrera": "2016",
                 "fecha_egreso_carrera": "2020-12-15",
                 "promedio_sin_aplazo": "8.5",
                 "promedio_con_aplazo": "8.0",
@@ -406,7 +414,7 @@ class EdicionGraduadoTest(BasePrueba):
                 "apellido": "Perez",
                 "dni": "12345678",
                 "anio_ingreso_universidad": "2015",
-                "fecha_ingreso_carrera": "2016-03-01",
+                "anio_ingreso_carrera": "2016",
                 "fecha_egreso_carrera": "2020-12-15",
                 "promedio_sin_aplazo": "8.5",
                 "promedio_con_aplazo": "8.0",
@@ -458,7 +466,7 @@ class CargaGraduadosTest(BasePrueba):
             "apellido": "Perez",
             "codigo_carrera": self.carrera.codigo_carrera,
             "anio_ingreso_universidad": "2017",
-            "fecha_ingreso_carrera": "2018-03-01",
+            "anio_ingreso_carrera": "2018",
             "fecha_egreso_carrera": "2024-04-24",
         }
         datos.update(cambios)
@@ -500,8 +508,12 @@ class CargaGraduadosTest(BasePrueba):
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Carga de graduados")
         self.assertContains(respuesta, "anio_ingreso_universidad")
+        self.assertContains(respuesta, "anio_ingreso_carrera")
         self.assertNotContains(
             respuesta, 'name="fecha_ingreso_universidad"'
+        )
+        self.assertNotContains(
+            respuesta, 'name="fecha_ingreso_carrera"'
         )
 
     def test_alta_correcta_guarda_anio_y_auditoria(self):
@@ -520,6 +532,10 @@ class CargaGraduadosTest(BasePrueba):
             dni_graduado=graduado,
             codigo_carrera=self.carrera,
         )
+        self.assertEqual(
+            registro.fecha_ingreso_carrera,
+            date(2018, 3, 1),
+        )
         # La carga manual no guarda promedios: se calculan en la
         # previsualización del analítico.
         self.assertIsNone(registro.promedio_sin_aplazo)
@@ -534,6 +550,51 @@ class CargaGraduadosTest(BasePrueba):
         self.assertEqual(auditoria.entidad_id, self.DNI)
         self.assertEqual(auditoria.id_usuario, self.titulos)
         self.assertFalse(auditoria.detalle["sobrescribiendo"])
+
+    def test_anio_ingreso_carrera_es_obligatorio(self):
+        self.iniciar_sesion(self.titulos)
+
+        respuesta = self.enviar(self.datos(anio_ingreso_carrera=""))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(Graduado.objects.exists())
+        self.assertFalse(Auditoria.objects.exists())
+
+    def test_ingreso_uarg_vacio_se_guarda_como_null(self):
+        self.iniciar_sesion(self.titulos)
+
+        respuesta = self.enviar(
+            self.datos(anio_ingreso_universidad="")
+        )
+
+        self.assertRedirects(respuesta, reverse("carga_graduados"))
+        graduado = Graduado.objects.get(pk=self.DNI)
+        self.assertIsNone(graduado.anio_ingreso_universidad)
+        self.assertIsNone(graduado.legajo)
+
+    def test_sesion_anterior_deriva_el_anio_de_la_fecha(self):
+        datos, token = datos_desde_sesion({
+            CLAVE_PENDIENTE: {
+                "token": "token-viejo",
+                "datos": {
+                    "dni": self.DNI,
+                    "nombre": "Ana",
+                    "apellido": "Perez",
+                    "codigo_carrera": self.carrera.codigo_carrera,
+                    "anio_ingreso_universidad": 2017,
+                    "fecha_ingreso_carrera": "2018-03-01",
+                    "fecha_egreso_carrera": "2024-04-24",
+                },
+                "claves": [],
+            }
+        })
+
+        self.assertEqual(token, "token-viejo")
+        self.assertEqual(datos["anio_ingreso_carrera"], 2018)
+        self.assertEqual(
+            datos["fecha_ingreso_carrera"],
+            date(2018, 3, 1),
+        )
 
     def test_datos_invalidos_no_guardan(self):
         self.iniciar_sesion(self.titulos)
@@ -661,6 +722,13 @@ class CargaGraduadosTest(BasePrueba):
 
 
 class ValidacionFechasTest(TestCase):
+    def test_fecha_ingreso_desde_anio(self):
+        self.assertEqual(
+            fecha_ingreso_desde_anio(2018),
+            date(2018, 3, 1),
+        )
+        self.assertIsNone(fecha_ingreso_desde_anio(None))
+
     def test_ingreso_y_egreso_validos(self):
         validar_cronologia_fechas(
             date(2016, 3, 1),
@@ -3350,6 +3418,10 @@ class FiltrosListadoTest(BasePrueba):
             "Año de ingreso a la UARG",
             [celda.value for celda in hoja[1]],
         )
+        self.assertIn(
+            "Año de ingreso a la carrera",
+            [celda.value for celda in hoja[1]],
+        )
 
         fila = next(
             fila
@@ -3357,6 +3429,15 @@ class FiltrosListadoTest(BasePrueba):
             if fila[0] == "42000001"
         )
         self.assertEqual(fila[4], 2015)
+        self.assertEqual(fila[6], 2016)
+
+    def test_listado_muestra_anio_de_ingreso_a_la_carrera(self):
+        self.iniciar_sesion(self.admin)
+
+        respuesta = self.client.get(reverse("lista_graduados"))
+
+        self.assertContains(respuesta, "Año ingreso carrera")
+        self.assertContains(respuesta, "2016")
 
 
 class BloqueoLoginTest(BasePrueba):
@@ -4113,7 +4194,7 @@ class CargaDatosValidacionesTest(BasePrueba):
             id_escuela=self.escuela,
         )
 
-    def _archivo(self, dni, ingreso_uarg, ingreso_carrera, egreso):
+    def _archivo(self, dni, ingreso_uarg, anio_carrera, egreso):
         """El DNI identifica al graduado; el legajo se deriva después."""
 
         from openpyxl import Workbook
@@ -4127,7 +4208,7 @@ class CargaDatosValidacionesTest(BasePrueba):
             "Perez",
             8,
             7,
-            ingreso_carrera,
+            anio_carrera,
             egreso,
             "CEX1",
             ingreso_uarg,
@@ -4150,7 +4231,7 @@ class CargaDatosValidacionesTest(BasePrueba):
             self._archivo(
                 41734713,
                 "01/03/2017",
-                "01/03/2018",
+                2018,
                 "24/04/2024",
             )
         )
@@ -4158,13 +4239,21 @@ class CargaDatosValidacionesTest(BasePrueba):
         self.assertEqual(resultado["filas_procesadas"], 1)
         graduado = Graduado.objects.get(pk="41734713")
         self.assertEqual(graduado.legajo, "1-41734713/17")
+        registro = GraduadoCarrera.objects.get(
+            dni_graduado_id="41734713",
+            codigo_carrera_id="CEX1",
+        )
+        self.assertEqual(
+            registro.fecha_ingreso_carrera,
+            date(2018, 3, 1),
+        )
 
     def test_acepta_anio_suelto_en_excel(self):
         resultado = CargaDatos.cargar_excel(
             self._archivo(
                 41734713,
                 2017,
-                "01/03/2018",
+                2018,
                 "24/04/2024",
             )
         )
@@ -4178,7 +4267,7 @@ class CargaDatosValidacionesTest(BasePrueba):
             self._archivo(
                 41734713,
                 date(2017, 5, 10),
-                "01/03/2018",
+                2018,
                 "24/04/2024",
             )
         )
@@ -4192,7 +4281,7 @@ class CargaDatosValidacionesTest(BasePrueba):
             self._archivo(
                 "41734713",
                 None,
-                "01/03/2018",
+                2018,
                 "24/04/2024",
             )
         )
@@ -4208,7 +4297,7 @@ class CargaDatosValidacionesTest(BasePrueba):
                 self._archivo(
                     "41.734.713",
                     "01/03/2017",
-                    "01/03/2018",
+                    2018,
                     "24/04/2024",
                 )
             )
@@ -4223,7 +4312,7 @@ class CargaDatosValidacionesTest(BasePrueba):
                 self._archivo(
                     "41734713",
                     "01/03/2019",
-                    "01/03/2018",
+                    2018,
                     "01/01/2017",
                 )
             )
@@ -4257,12 +4346,12 @@ class CargaDatosValidacionesTest(BasePrueba):
 
         columnas = [
             "dni", "nombre", "apellido", "promedio_sin_aplazo",
-            "fecha_ingreso_carrera", "fecha_egreso_carrera",
+            "anio_ingreso_carrera", "fecha_egreso_carrera",
             "codigo_carrera",
         ]
         valores = [
             "41734713", "Ana", "Perez", 8,
-            "01/03/2018", "24/04/2024", "CEX1",
+            2018, "24/04/2024", "CEX1",
         ]
 
         resultado = CargaDatos.cargar_excel(
@@ -4280,12 +4369,12 @@ class CargaDatosValidacionesTest(BasePrueba):
     def test_alias_anio_uarg_y_legajo_ignorado(self):
         columnas = [
             "legajo", "dni", "nombre", "apellido", "anio_ingreso_uarg",
-            "promedio_sin_aplazo", "fecha_ingreso_carrera",
+            "promedio_sin_aplazo", "anio_ingreso_carrera",
             "fecha_egreso_carrera", "codigo_carrera",
         ]
         valores = [
             "LEG-999", "41734713", "Ana", "Perez", 2017, 8,
-            "01/03/2018", "24/04/2024", "CEX1",
+            2018, "24/04/2024", "CEX1",
         ]
 
         resultado = CargaDatos.cargar_excel(
@@ -4297,14 +4386,94 @@ class CargaDatosValidacionesTest(BasePrueba):
         self.assertEqual(graduado.anio_ingreso_universidad, 2017)
         self.assertEqual(graduado.legajo, "1-41734713/17")
 
-    def test_falta_columna_obligatoria(self):
+    def test_acepta_alias_de_fecha_ingreso_carrera(self):
         columnas = [
             "dni", "nombre", "apellido", "promedio_sin_aplazo",
             "fecha_ingreso_carrera", "fecha_egreso_carrera",
+            "codigo_carrera",
         ]
         valores = [
             "41734713", "Ana", "Perez", 8,
-            "01/03/2018", "24/04/2024",
+            "01/03/2018", "24/04/2024", "CEX1",
+        ]
+
+        resultado = CargaDatos.cargar_excel(
+            self._archivo_con_columnas(columnas, valores)
+        )
+
+        self.assertEqual(resultado["filas_procesadas"], 1)
+        registro = GraduadoCarrera.objects.get(
+            dni_graduado_id="41734713",
+            codigo_carrera_id="CEX1",
+        )
+        self.assertEqual(registro.fecha_ingreso_carrera, date(2018, 3, 1))
+
+    def test_anio_ingreso_carrera_es_obligatorio(self):
+        columnas = [
+            "dni", "nombre", "apellido", "promedio_sin_aplazo",
+            "anio_ingreso_carrera", "fecha_egreso_carrera",
+            "codigo_carrera",
+        ]
+        valores = [
+            "41734713", "Ana", "Perez", 8,
+            None, "24/04/2024", "CEX1",
+        ]
+
+        with self.assertRaises(ValueError) as contexto:
+            CargaDatos.cargar_excel(
+                self._archivo_con_columnas(columnas, valores)
+            )
+
+        self.assertIn("anio_ingreso_carrera", str(contexto.exception))
+
+    def test_promedio_con_aplazo_vacio_es_none(self):
+        columnas = [
+            "dni", "nombre", "apellido", "promedio_sin_aplazo",
+            "promedio_con_aplazo", "anio_ingreso_carrera",
+            "fecha_egreso_carrera", "codigo_carrera",
+        ]
+        valores = [
+            "41734713", "Ana", "Perez", 8,
+            "", 2018, "24/04/2024", "CEX1",
+        ]
+
+        CargaDatos.cargar_excel(
+            self._archivo_con_columnas(columnas, valores)
+        )
+
+        registro = GraduadoCarrera.objects.get(
+            dni_graduado_id="41734713",
+            codigo_carrera_id="CEX1",
+        )
+        self.assertIsNone(registro.promedio_con_aplazo)
+
+    def test_fecha_ingreso_universidad_vacia_es_none(self):
+        columnas = [
+            "dni", "nombre", "apellido", "promedio_sin_aplazo",
+            "anio_ingreso_carrera", "fecha_egreso_carrera",
+            "codigo_carrera", "fecha_ingreso_universidad",
+        ]
+        valores = [
+            "41734713", "Ana", "Perez", 8,
+            2018, "24/04/2024", "CEX1", "",
+        ]
+
+        CargaDatos.cargar_excel(
+            self._archivo_con_columnas(columnas, valores)
+        )
+
+        graduado = Graduado.objects.get(pk="41734713")
+        self.assertIsNone(graduado.anio_ingreso_universidad)
+        self.assertIsNone(graduado.legajo)
+
+    def test_falta_columna_obligatoria(self):
+        columnas = [
+            "dni", "nombre", "apellido", "promedio_sin_aplazo",
+            "anio_ingreso_carrera", "fecha_egreso_carrera",
+        ]
+        valores = [
+            "41734713", "Ana", "Perez", 8,
+            2018, "24/04/2024",
         ]
 
         with self.assertRaises(ValueError) as contexto:

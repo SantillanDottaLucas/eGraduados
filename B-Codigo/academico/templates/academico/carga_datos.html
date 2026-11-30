@@ -154,12 +154,20 @@
                 <tr>
                     <td>5</td>
                     <td><code>promedio_con_aplazo</code></td>
-                    <td>Promedio con aplazos.</td>
+                    <td>
+                        Opcional. Promedio con aplazos. Si la celda está
+                        vacía o la columna no existe, se guarda como
+                        <code>NULL</code>.
+                    </td>
                 </tr>
                 <tr>
                     <td>6</td>
-                    <td><code>fecha_ingreso_carrera</code></td>
-                    <td>Fecha de ingreso a la carrera.</td>
+                    <td><code>anio_ingreso_carrera</code></td>
+                    <td>
+                        Obligatorio. Año de ingreso a la carrera
+                        (ej. 2018). Se guarda internamente como 1 de
+                        marzo de ese año.
+                    </td>
                 </tr>
                 <tr>
                     <td>7</td>
@@ -177,7 +185,9 @@
                     <td>
                         Opcional. Ingreso a la UARG: acepta un año (ej. 2017)
                         o una fecha; en ese caso se conserva sólo el año.
-                        El legajo se deriva del DNI y de este año.
+                        Si está vacía o la columna no existe, se guarda
+                        como <code>NULL</code>. El legajo se deriva del
+                        DNI y de este año.
                     </td>
                 </tr>
             </tbody>
@@ -193,8 +203,9 @@
             <strong>Importante</strong>
             <p>
                 No cambies los nombres de las columnas ni su orden.
-                Las fechas deben utilizar un formato uniforme
-                y los promedios deben contener valores numéricos.
+                El año de ingreso a la carrera es obligatorio; la fecha
+                de egreso debe ser posterior al 1 de marzo de ese año.
+                Los promedios deben contener valores numéricos.
                 Cada fila posterior a los encabezados debe representar
                 un registro académico de un graduado en una carrera.
             </p>

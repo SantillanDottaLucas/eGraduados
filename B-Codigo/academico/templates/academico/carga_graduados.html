@@ -100,13 +100,13 @@
                 </div>
 
                 <div class="col-12 col-md-6">
-                    <label for="id_fecha_ingreso_carrera" class="form-label fw-semibold">
-                        Fecha de ingreso a la carrera
+                    <label for="id_anio_ingreso_carrera" class="form-label fw-semibold">
+                        Año de ingreso a la carrera
                     </label>
-                    {{ form.fecha_ingreso_carrera }}
-                    {% if form.fecha_ingreso_carrera.errors %}
+                    {{ form.anio_ingreso_carrera }}
+                    {% if form.anio_ingreso_carrera.errors %}
                         <div class="text-danger small mt-1">
-                            {{ form.fecha_ingreso_carrera.errors.0 }}
+                            {{ form.anio_ingreso_carrera.errors.0 }}
                         </div>
                     {% endif %}
                 </div>
@@ -137,8 +137,8 @@
                         <code>1-46189053/24</code>) cuando se carga el año
                         de ingreso. Si el año queda vacío, el legajo queda
                         vacío. El promedio va entre 0 y 10 y la fecha de
-                        egreso debe ser posterior a la de ingreso a la
-                        carrera.
+                        egreso debe ser posterior al 1 de marzo del año
+                        de ingreso a la carrera.
                     </p>
                 </div>
             </div>

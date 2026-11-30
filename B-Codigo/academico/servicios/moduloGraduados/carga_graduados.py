@@ -25,6 +25,7 @@ from django.db import transaction
 from academico.models import Carrera, Graduado, GraduadoCarrera
 from academico.servicios.auditoria import registrar_auditoria
 from academico.servicios.legajo import generar_legajo
+from academico.servicios.validaciones import fecha_ingreso_desde_anio
 
 
 CLAVE_PENDIENTE = "carga_graduados_pendiente"
@@ -56,7 +57,10 @@ def datos_desde_form(form):
         "apellido": datos["apellido"],
         "codigo_carrera": datos["codigo_carrera"].codigo_carrera,
         "anio_ingreso_universidad": anio,
-        "fecha_ingreso_carrera": datos["fecha_ingreso_carrera"],
+        "anio_ingreso_carrera": datos["anio_ingreso_carrera"],
+        "fecha_ingreso_carrera": fecha_ingreso_desde_anio(
+            datos["anio_ingreso_carrera"]
+        ),
         "fecha_egreso_carrera": datos["fecha_egreso_carrera"],
     }
 
@@ -76,6 +80,29 @@ def datos_desde_sesion(sesion):
             datos[campo] = date.fromisoformat(datos[campo])
         except (KeyError, TypeError, ValueError):
             return None, None
+
+    # El año es el dato nuevo; las sesiones anteriores sólo traen la
+    # fecha. En ese caso se deriva el año y se recalcula la fecha.
+    valor_anio_carrera = datos.get("anio_ingreso_carrera")
+
+    if valor_anio_carrera in (None, ""):
+        fecha_carrera = datos.get("fecha_ingreso_carrera")
+        anio_carrera = (
+            fecha_carrera.year if isinstance(fecha_carrera, date) else None
+        )
+    else:
+        try:
+            anio_carrera = int(valor_anio_carrera)
+        except (TypeError, ValueError):
+            return None, None
+
+    if not anio_carrera:
+        return None, None
+
+    datos["anio_ingreso_carrera"] = anio_carrera
+    datos["fecha_ingreso_carrera"] = fecha_ingreso_desde_anio(
+        anio_carrera
+    )
 
     valor_anio = datos.get("anio_ingreso_universidad")
 
@@ -176,11 +203,11 @@ def detectar_conflictos(datos):
             "entidad": "Datos de la carrera",
             "clave": datos["codigo_carrera"],
             "actual": (
-                f"Ingreso {relacion.fecha_ingreso_carrera.isoformat()} · "
+                f"Ingreso {relacion.fecha_ingreso_carrera.year} · "
                 f"Egreso {relacion.fecha_egreso_carrera.isoformat()}"
             ),
             "nuevo": (
-                f"Ingreso {datos['fecha_ingreso_carrera'].isoformat()} · "
+                f"Ingreso {datos['anio_ingreso_carrera']} · "
                 f"Egreso {datos['fecha_egreso_carrera'].isoformat()}"
             ),
         })
@@ -226,7 +253,9 @@ def guardar(datos, usuario=None, sobrescribiendo=False):
         dni_graduado=graduado,
         codigo_carrera=carrera,
         defaults={
-            "fecha_ingreso_carrera": datos["fecha_ingreso_carrera"],
+            "fecha_ingreso_carrera": fecha_ingreso_desde_anio(
+                datos["anio_ingreso_carrera"]
+            ),
             "fecha_egreso_carrera": datos["fecha_egreso_carrera"],
         },
     )

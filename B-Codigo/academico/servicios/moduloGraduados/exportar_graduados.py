@@ -37,7 +37,7 @@ def _encabezados():
         "Apellido",
         "Año de ingreso a la UARG",
         "Carrera",
-        "Fecha de ingreso a la carrera",
+        "Año de ingreso a la carrera",
         "Fecha de egreso de la carrera",
         "Promedio sin aplazo",
         "Promedio con aplazo",
@@ -57,10 +57,10 @@ def _formatear_libro(libro, hoja):
             wrap_text=True
         )
 
-    # Formato de fechas y promedios (la columna 5 es un año entero)
+    # Formato de fechas y promedios (las columnas 5 y 7 son años)
     for fila in hoja.iter_rows(min_row=2):
-        for indice in (7, 8):
-            fila[indice - 1].number_format = "dd/mm/yyyy"
+        fila[6].number_format = "0"
+        fila[7].number_format = "dd/mm/yyyy"
 
         for indice in (9, 10):
             fila[indice - 1].number_format = "0.00"
@@ -123,7 +123,7 @@ def generar_excel_filas(filas):
             _celda_segura(graduado.apellido),
             graduado.anio_ingreso_universidad,
             _celda_segura(fila.codigo_carrera.nombre_carrera),
-            fila.fecha_ingreso_carrera,
+            fila.fecha_ingreso_carrera.year,
             fila.fecha_egreso_carrera,
             float(fila.promedio_sin_aplazo)
             if fila.promedio_sin_aplazo is not None
@@ -160,7 +160,7 @@ def generar_excel_graduados(graduados):
                 _celda_segura(
                     graduado_carrera.codigo_carrera.nombre_carrera
                 ),
-                graduado_carrera.fecha_ingreso_carrera,
+                graduado_carrera.fecha_ingreso_carrera.year,
                 graduado_carrera.fecha_egreso_carrera,
                 float(graduado_carrera.promedio_sin_aplazo)
                 if graduado_carrera.promedio_sin_aplazo is not None

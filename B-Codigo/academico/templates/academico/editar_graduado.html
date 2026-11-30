@@ -103,13 +103,13 @@
                 <div class="col-12 col-md-6"></div>
 
                 <div class="col-12 col-md-6">
-                    <label for="id_fecha_ingreso_carrera" class="form-label fw-semibold">
-                        Ingreso a la carrera
+                    <label for="id_anio_ingreso_carrera" class="form-label fw-semibold">
+                        Año de ingreso a la carrera
                     </label>
-                    {{ form.fecha_ingreso_carrera }}
-                    {% if form.fecha_ingreso_carrera.errors %}
+                    {{ form.anio_ingreso_carrera }}
+                    {% if form.anio_ingreso_carrera.errors %}
                         <div class="text-danger small mt-1">
-                            {{ form.fecha_ingreso_carrera.errors.0 }}
+                            {{ form.anio_ingreso_carrera.errors.0 }}
                         </div>
                     {% endif %}
                 </div>

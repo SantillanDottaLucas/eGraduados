@@ -188,11 +188,17 @@ class EdicionGraduadoForm(forms.Form):
         ),
     )
 
-    fecha_ingreso_carrera = forms.DateField(
-        label="Ingreso a la carrera",
-        widget=forms.DateInput(
-            attrs={"type": "date", "class": "form-control"},
-            format="%Y-%m-%d",
+    anio_ingreso_carrera = forms.IntegerField(
+        label="Año de ingreso a la carrera",
+        min_value=1900,
+        max_value=2100,
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "min": 1900,
+                "max": 2100,
+                "placeholder": "Ejemplo: 2018",
+            }
         ),
     )
 
@@ -266,18 +272,20 @@ class EdicionGraduadoForm(forms.Form):
     def clean(self):
         datos = super().clean()
 
-        from .servicios.validaciones import validar_datos_graduado
+        from .servicios.validaciones import (
+            fecha_ingreso_desde_anio,
+            validar_datos_graduado,
+        )
 
-        fecha_carrera = datos.get("fecha_ingreso_carrera")
+        anio_carrera = datos.get("anio_ingreso_carrera")
+        fecha_carrera = fecha_ingreso_desde_anio(anio_carrera)
 
         normalizados, errores = validar_datos_graduado({
             "dni": datos.get("dni"),
             "anio_ingreso_universidad": (
                 datos.get("anio_ingreso_universidad")
             ),
-            "anio_ingreso_carrera": (
-                fecha_carrera.year if fecha_carrera else None
-            ),
+            "anio_ingreso_carrera": anio_carrera,
             "fecha_nacimiento": datos.get("fecha_nacimiento"),
             "fecha_ingreso_carrera": fecha_carrera,
             "fecha_egreso_carrera": datos.get("fecha_egreso_carrera"),
@@ -288,6 +296,11 @@ class EdicionGraduadoForm(forms.Form):
 
         if normalizados["dni"]:
             datos["dni"] = normalizados["dni"]
+
+        # El año es el dato de entrada; la fecha se deriva para que
+        # las vistas sigan persistiendo el campo DATE sin cambios.
+        datos["anio_ingreso_carrera"] = anio_carrera
+        datos["fecha_ingreso_carrera"] = fecha_carrera
 
         return datos
 
@@ -349,11 +362,17 @@ class CargaGraduadoForm(forms.Form):
         ),
     )
 
-    fecha_ingreso_carrera = forms.DateField(
-        label="Fecha de ingreso a la carrera",
-        widget=forms.DateInput(
-            attrs={"type": "date", "class": "form-control"},
-            format="%Y-%m-%d",
+    anio_ingreso_carrera = forms.IntegerField(
+        label="Año de ingreso a la carrera",
+        min_value=1900,
+        max_value=2100,
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control",
+                "min": 1900,
+                "max": 2100,
+                "placeholder": "Ejemplo: 2018",
+            }
         ),
     )
 
@@ -368,18 +387,20 @@ class CargaGraduadoForm(forms.Form):
     def clean(self):
         datos = super().clean()
 
-        from .servicios.validaciones import validar_datos_graduado
+        from .servicios.validaciones import (
+            fecha_ingreso_desde_anio,
+            validar_datos_graduado,
+        )
 
-        fecha_carrera = datos.get("fecha_ingreso_carrera")
+        anio_carrera = datos.get("anio_ingreso_carrera")
+        fecha_carrera = fecha_ingreso_desde_anio(anio_carrera)
 
         normalizados, errores = validar_datos_graduado({
             "dni": datos.get("dni"),
             "anio_ingreso_universidad": (
                 datos.get("anio_ingreso_universidad")
             ),
-            "anio_ingreso_carrera": (
-                fecha_carrera.year if fecha_carrera else None
-            ),
+            "anio_ingreso_carrera": anio_carrera,
             "fecha_ingreso_carrera": fecha_carrera,
             "fecha_egreso_carrera": datos.get("fecha_egreso_carrera"),
         })
@@ -392,6 +413,10 @@ class CargaGraduadoForm(forms.Form):
             normalizados["anio_ingreso_universidad"]
         )
         datos["dni"] = normalizados["dni"] or datos.get("dni")
+
+        # Igual que en edición: año como entrada y fecha derivada.
+        datos["anio_ingreso_carrera"] = anio_carrera
+        datos["fecha_ingreso_carrera"] = fecha_carrera
 
         return datos
 

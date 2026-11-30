@@ -361,8 +361,8 @@ def editar_graduado(request, dni, carrera):
                 "anio_ingreso_universidad": (
                     graduado.anio_ingreso_universidad
                 ),
-                "fecha_ingreso_carrera": (
-                    registro.fecha_ingreso_carrera
+                "anio_ingreso_carrera": (
+                    registro.fecha_ingreso_carrera.year
                 ),
                 "fecha_egreso_carrera": (
                     registro.fecha_egreso_carrera

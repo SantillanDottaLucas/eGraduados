@@ -206,7 +206,7 @@
                         <th>Ingreso UARG</th>
                         <th>Carrera</th>
                         <th>Escuela</th>
-                        <th>Ingreso carrera</th>
+                        <th>Año ingreso carrera</th>
                         <th>Egreso</th>
                         <th>P. sin aplazo</th>
                         <th>P. con aplazo</th>
@@ -237,7 +237,7 @@
                             </td>
 
                             <td>
-                                {% if registro.sin_carrera %}Vacio{% else %}{{ registro.fecha_ingreso_carrera|date:"d/m/Y" }}{% endif %}
+                                {% if registro.sin_carrera %}Vacio{% else %}{{ registro.fecha_ingreso_carrera.year }}{% endif %}
                             </td>
                             <td>
                                 {% if registro.sin_carrera %}Vacio{% else %}{{ registro.fecha_egreso_carrera|date:"d/m/Y" }}{% endif %}

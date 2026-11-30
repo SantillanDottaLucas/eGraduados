@@ -8,6 +8,7 @@ from django.db import transaction
 from academico.models import Graduado, Carrera, GraduadoCarrera
 from academico.servicios.validaciones import (
     anio_desde_valor,
+    fecha_ingreso_desde_anio,
     validar_datos_graduado,
 )
 
@@ -21,9 +22,9 @@ class CargaDatos:
     deriva del DNI y del año de ingreso a la UARG, que es opcional
     en esta carga (en blanco significa «sin legajo»).
 
-    Son obligatorias DNI, nombre, apellido, ingreso y egreso de la
-    carrera, código de carrera y promedio sin aplazo. El año UARG,
-    el legajo y el promedio con aplazo son opcionales.
+    Son obligatorias DNI, nombre, apellido, año de ingreso y egreso
+    de la carrera, código de carrera y promedio sin aplazo. El año
+    UARG, el legajo y el promedio con aplazo son opcionales.
     """
 
     COLUMNAS_OBLIGATORIAS = [
@@ -31,7 +32,7 @@ class CargaDatos:
         "nombre",
         "apellido",
         "promedio_sin_aplazo",
-        "fecha_ingreso_carrera",
+        "anio_ingreso_carrera",
         "fecha_egreso_carrera",
         "codigo_carrera",
     ]
@@ -51,7 +52,7 @@ class CargaDatos:
         "apellido",
         "promedio_sin_aplazo",
         "promedio_con_aplazo",
-        "fecha_ingreso_carrera",
+        "anio_ingreso_carrera",
         "fecha_egreso_carrera",
         "codigo_carrera",
         "fecha_ingreso_universidad",
@@ -60,6 +61,10 @@ class CargaDatos:
     ALIAS_COLUMNAS = {
         "anio_ingreso_uarg": "fecha_ingreso_universidad",
         "anio_uarg": "fecha_ingreso_universidad",
+        # Alias temporal: las planillas históricas traen la fecha
+        # completa. La interfaz ya no la pide, pero se sigue aceptando
+        # para no romper archivos ni confirmaciones pendientes.
+        "fecha_ingreso_carrera": "anio_ingreso_carrera",
     }
 
     @classmethod
@@ -177,9 +182,15 @@ class CargaDatos:
                     "fecha_ingreso_universidad"
                 )
 
-                fecha_ingreso_carrera = cls._fecha(
-                    fila["fecha_ingreso_carrera"],
-                    "fecha_ingreso_carrera"
+                anio_ingreso_carrera = cls._anio_obligatorio(
+                    fila["anio_ingreso_carrera"],
+                    "anio_ingreso_carrera"
+                )
+
+                # La BD conserva la fecha completa: se usa el 1 de
+                # marzo del año informado, igual que el analítico.
+                fecha_ingreso_carrera = fecha_ingreso_desde_anio(
+                    anio_ingreso_carrera
                 )
 
                 fecha_egreso_carrera = cls._fecha(
@@ -194,10 +205,7 @@ class CargaDatos:
                     "anio_ingreso_universidad": (
                         anio_ingreso_universidad
                     ),
-                    "anio_ingreso_carrera": (
-                        fecha_ingreso_carrera.year
-                        if fecha_ingreso_carrera else None
-                    ),
+                    "anio_ingreso_carrera": anio_ingreso_carrera,
                     "fecha_ingreso_carrera": fecha_ingreso_carrera,
                     "fecha_egreso_carrera": fecha_egreso_carrera,
                 })
@@ -250,6 +258,7 @@ class CargaDatos:
                     "anio_ingreso_universidad":
                         anio_ingreso_universidad,
                     "codigo_carrera": codigo_carrera,
+                    "anio_ingreso_carrera": anio_ingreso_carrera,
                     "fecha_ingreso_carrera": fecha_ingreso_carrera,
                     "fecha_egreso_carrera": fecha_egreso_carrera,
                     "promedio_sin_aplazo": promedio_sin_aplazo,
@@ -386,6 +395,35 @@ class CargaDatos:
             )
 
         return texto
+
+    @staticmethod
+    def _anio_obligatorio(valor, campo):
+        """Normaliza el año de ingreso a la carrera sin aceptar vacíos."""
+
+        if valor is None:
+            raise ValueError(
+                f"El campo '{campo}' es obligatorio."
+            )
+
+        if isinstance(valor, str) and not valor.strip():
+            raise ValueError(
+                f"El campo '{campo}' es obligatorio."
+            )
+
+        try:
+            if pd.isna(valor):
+                raise ValueError(
+                    f"El campo '{campo}' es obligatorio."
+                )
+        except ValueError as error:
+            # ``pd.isna`` puede lanzar ValueError con valores que no
+            # son escalares. Si el error es el nuestro, se propaga.
+            if "es obligatorio" in str(error):
+                raise
+        except TypeError:
+            pass
+
+        return anio_desde_valor(valor, campo)
 
     @staticmethod
     def _anio_opcional(valor, campo):
