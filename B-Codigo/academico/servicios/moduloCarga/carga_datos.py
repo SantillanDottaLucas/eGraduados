@@ -1,3 +1,6 @@
+import re
+import unicodedata
+
 import pandas as pd
 
 from datetime import date, datetime
@@ -241,13 +244,32 @@ class CargaDatos:
                 }
 
                 if dni in dnis_archivo:
-                    if dnis_archivo[dni] != persona:
+                    persona_previa = dnis_archivo[dni]["persona"]
+
+                    if (
+                        cls._clave_persona(persona_previa)
+                        != cls._clave_persona(persona)
+                    ):
+                        diferencias = cls._describir_diferencias(
+                            persona_previa,
+                            persona,
+                        )
+
                         raise ValueError(
-                            "El mismo DNI aparece con datos "
-                            "personales diferentes."
+                            f"El DNI {dni} ya aparece en la fila "
+                            f"{dnis_archivo[dni]['fila']} "
+                            f"(carrera {dnis_archivo[dni]['carrera']}) "
+                            "con datos personales diferentes: "
+                            f"{diferencias}. "
+                            "Unificá el nombre y el apellido en todas "
+                            "las filas del mismo DNI."
                         )
                 else:
-                    dnis_archivo[dni] = persona
+                    dnis_archivo[dni] = {
+                        "persona": persona,
+                        "fila": numero_fila,
+                        "carrera": codigo_carrera,
+                    }
 
                 registros.append({
                     "dni": dni,
@@ -317,7 +339,9 @@ class CargaDatos:
             # El DNI es la clave primaria: no puede haber dos
             # graduados con el mismo DNI. Los que ya existen se
             # actualizan; Graduado.save() recalcula el legajo.
-            for dni, persona in dnis_archivo.items():
+            for dni, entrada in dnis_archivo.items():
+
+                persona = entrada["persona"]
 
                 graduado, creado = Graduado.objects.update_or_create(
                     pk=dni,
@@ -508,3 +532,64 @@ class CargaDatos:
             raise ValueError(
                 f"El campo '{campo}' no contiene una fecha válida."
             )
+
+    @staticmethod
+    def _normalizar_para_comparar(valor):
+        """
+        Clave de comparación para nombres y apellidos: sin tildes
+        ni diéresis, sin distinción de mayúsculas y con espacios
+        múltiples colapsados. La puntuación se conserva.
+        """
+
+        texto = str(valor or "").strip()
+        texto = unicodedata.normalize("NFKD", texto)
+        texto = "".join(
+            caracter
+            for caracter in texto
+            if not unicodedata.combining(caracter)
+        )
+        texto = re.sub(r"\s+", " ", texto).strip()
+
+        return texto.casefold()
+
+    @classmethod
+    def _clave_persona(cls, persona):
+        """Datos personales comparables de un graduado."""
+
+        return (
+            cls._normalizar_para_comparar(persona["nombre"]),
+            cls._normalizar_para_comparar(persona["apellido"]),
+            persona["anio_ingreso_universidad"],
+        )
+
+    @classmethod
+    def _describir_diferencias(cls, anterior, actual):
+        """Describe sólo los campos personales que no coinciden."""
+
+        partes = []
+
+        for campo, etiqueta in (
+            ("nombre", "nombre"),
+            ("apellido", "apellido"),
+        ):
+            if (
+                cls._normalizar_para_comparar(anterior[campo])
+                != cls._normalizar_para_comparar(actual[campo])
+            ):
+                partes.append(
+                    f"{etiqueta} "
+                    f"(«{anterior[campo]}» / «{actual[campo]}»)"
+                )
+
+        if (
+            anterior["anio_ingreso_universidad"]
+            != actual["anio_ingreso_universidad"]
+        ):
+            previo = anterior["anio_ingreso_universidad"] or "sin dato"
+            nuevo = actual["anio_ingreso_universidad"] or "sin dato"
+
+            partes.append(
+                f"año de ingreso a la UARG («{previo}» / «{nuevo}»)"
+            )
+
+        return "; ".join(partes)

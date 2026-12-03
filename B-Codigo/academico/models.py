@@ -212,7 +212,7 @@ class Materia(models.Model):
         max_length=50,
         primary_key=True
     )
-    nombre_materia = models.CharField(max_length=150)
+    nombre_materia = models.CharField(max_length=255)
 
     class Meta:
         db_table = "MATERIA"

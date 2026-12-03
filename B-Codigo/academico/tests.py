@@ -4193,6 +4193,11 @@ class CargaDatosValidacionesTest(BasePrueba):
             nombre_carrera="Carrera Excel",
             id_escuela=self.escuela,
         )
+        self.carrera2 = Carrera.objects.create(
+            codigo_carrera="CEX2",
+            nombre_carrera="Otra Carrera Excel",
+            id_escuela=self.escuela,
+        )
 
     def _archivo(self, dni, ingreso_uarg, anio_carrera, egreso):
         """El DNI identifica al graduado; el legajo se deriva después."""
@@ -4340,6 +4345,115 @@ class CargaDatosValidacionesTest(BasePrueba):
                 "spreadsheetml.sheet"
             ),
         )
+
+    def _archivo_con_filas(self, filas):
+        from openpyxl import Workbook
+
+        libro = Workbook()
+        hoja = libro.active
+        hoja.append(CargaDatos.COLUMNAS_REQUERIDAS)
+
+        for fila in filas:
+            hoja.append(fila)
+
+        buffer = BytesIO()
+        libro.save(buffer)
+
+        return SimpleUploadedFile(
+            "graduados.xlsx",
+            buffer.getvalue(),
+            content_type=(
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            ),
+        )
+
+    def test_acepta_variantes_de_tildes_mayusculas_y_espacios(self):
+        resultado = CargaDatos.cargar_excel(
+            self._archivo_con_filas([
+                [
+                    "41734713", "Rocío Ayelén", "Pérez", 8, 7,
+                    2018, "24/04/2024", "CEX1", 2017,
+                ],
+                [
+                    "41734713", "  ROCIO   AYELEN ", "PEREZ", 8, 7,
+                    2019, "24/04/2025", "CEX2", 2017,
+                ],
+            ])
+        )
+
+        self.assertEqual(resultado["filas_procesadas"], 2)
+        self.assertEqual(resultado["graduados_nuevos"], 1)
+        self.assertEqual(resultado["relaciones_nuevas"], 2)
+        self.assertEqual(Graduado.objects.count(), 1)
+        self.assertEqual(GraduadoCarrera.objects.count(), 2)
+
+        graduado = Graduado.objects.get(pk="41734713")
+        self.assertEqual(graduado.nombre, "Rocío Ayelén")
+        self.assertEqual(graduado.apellido, "Pérez")
+
+    def test_rechaza_nombres_realmente_distintos_para_el_mismo_dni(self):
+        with self.assertRaises(ValueError) as contexto:
+            CargaDatos.cargar_excel(
+                self._archivo_con_filas([
+                    [
+                        "31545024", "Ines Pamela", "Quipildor", 8, 7,
+                        2009, "17/12/2020", "CEX1", None,
+                    ],
+                    [
+                        "31545024", "Ines Vanesa", "Quipildor", 8, 7,
+                        2009, "30/06/2023", "CEX2", None,
+                    ],
+                ])
+            )
+
+        mensaje = str(contexto.exception)
+        self.assertIn("Fila 3", mensaje)
+        self.assertIn("DNI 31545024", mensaje)
+        self.assertIn("fila 2", mensaje)
+        self.assertIn("carrera CEX1", mensaje)
+        self.assertIn("nombre", mensaje)
+        self.assertIn("Ines Pamela", mensaje)
+        self.assertIn("Ines Vanesa", mensaje)
+
+    def test_rechaza_distinto_ingreso_uarg_para_el_mismo_dni(self):
+        with self.assertRaises(ValueError) as contexto:
+            CargaDatos.cargar_excel(
+                self._archivo_con_filas([
+                    [
+                        "41734713", "Ana", "Perez", 8, 7,
+                        2018, "24/04/2024", "CEX1", 2017,
+                    ],
+                    [
+                        "41734713", "Ana", "Perez", 8, 7,
+                        2019, "24/04/2025", "CEX2", 2018,
+                    ],
+                ])
+            )
+
+        mensaje = str(contexto.exception)
+        self.assertIn("año de ingreso a la UARG", mensaje)
+        self.assertIn("«2017» / «2018»", mensaje)
+
+    def test_puntuacion_sigue_siendo_significativa(self):
+        with self.assertRaises(ValueError) as contexto:
+            CargaDatos.cargar_excel(
+                self._archivo_con_filas([
+                    [
+                        "41734713", "Ana", "O'Connor", 8, 7,
+                        2018, "24/04/2024", "CEX1", 2017,
+                    ],
+                    [
+                        "41734713", "Ana", "OConnor", 8, 7,
+                        2019, "24/04/2025", "CEX2", 2017,
+                    ],
+                ])
+            )
+
+        mensaje = str(contexto.exception)
+        self.assertIn("apellido", mensaje)
+        self.assertIn("O'Connor", mensaje)
+        self.assertIn("OConnor", mensaje)
 
     def test_columnas_opcionales_pueden_faltar(self):
         """Sólo las columnas obligatorias deben estar presentes."""

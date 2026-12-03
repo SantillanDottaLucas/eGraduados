@@ -23,7 +23,7 @@ INSERT INTO CARRERA (`codigo_carrera`, `nombre_carrera`, `id_escuela`) VALUES
 ('003', 'Profesorado en Historia', 8),
 ('004', 'Profesorado en Geografía', 7),
 ('016', 'Analista de Sistemas', 2),
-('023', 'Ingeniería en Recursos Naturales y Renovables', 11),
+('023', 'Ingeniería en Recursos Naturales Renovables', 11),
 ('045', 'Licenciatura en Psicopedagogía', 10),
 ('046', 'Enfermero Universitario', 6),
 ('047', 'Licenciatura en Enfermería', 6),
